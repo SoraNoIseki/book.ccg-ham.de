@@ -18,6 +18,11 @@ export interface ImageInfo {
     exists: boolean;
     url: string | null;
     size: number | null;
+    /** Pixels of the stored file */
+    width?: number | null;
+    height?: number | null;
+    /** Link to download the stored file */
+    download?: string | null;
     /** Small and medium copies for the page (the big print file is only for the PDF) */
     thumb?: string | null;
     preview?: string | null;

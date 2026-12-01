@@ -87,10 +87,14 @@ class CalendarImageService
         $result = [];
         foreach ($this->slots() as $slot) {
             $path = $this->find($year, $slot);
+            $dimensions = $path ? @getimagesize($this->disk()->path($path)) : false;
             $result[$slot] = [
                 'exists' => (bool) $path,
                 'url' => $path ? '/storage/' . $path . '?v=' . $this->disk()->lastModified($path) : null,
                 'size' => $path ? $this->disk()->size($path) : null,
+                'width' => $dimensions ? $dimensions[0] : null,
+                'height' => $dimensions ? $dimensions[1] : null,
+                'download' => $path && $calendarId ? "/api/calendar/{$calendarId}/images/{$slot}/download" : null,
                 // Small and medium copies for the page (see preview()); same version suffix as the original
                 'thumb' => $path && $calendarId ? $this->previewUrl($calendarId, $slot, 'thumb', $path) : null,
                 'preview' => $path && $calendarId ? $this->previewUrl($calendarId, $slot, 'view', $path) : null,
