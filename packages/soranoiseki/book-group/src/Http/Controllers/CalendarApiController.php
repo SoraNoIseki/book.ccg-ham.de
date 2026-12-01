@@ -355,6 +355,24 @@ class CalendarApiController extends Controller
     }
 
     /**
+     * GET /api/calendar/{calendar}/images/{slot}/download
+     * The stored file as it is used for the PDF (the scaled JPEG for monthly photos), named after year and slot.
+     */
+    public function downloadImage(Calendar $calendar, string $slot): \Symfony\Component\HttpFoundation\BinaryFileResponse|JsonResponse
+    {
+        if (!$this->images->isValidSlot($slot)) {
+            return $this->fail('未知的图片位置。', 404);
+        }
+
+        $path = $this->images->absolutePath($calendar->year, $slot);
+        if (!$path) {
+            return $this->fail('图片不存在。', 404);
+        }
+
+        return response()->download($path, $calendar->year . '-' . $slot . '.' . strtolower(pathinfo($path, PATHINFO_EXTENSION)));
+    }
+
+    /**
      * GET /api/calendar/{calendar}/images/{slot}/preview/{size}   (size: thumb | view)
      * A small or medium copy of an image for the page, made on first use and cached. The URL carries a version
      * (?v=), so browsers may keep the copy for a long time.

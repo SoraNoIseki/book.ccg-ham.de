@@ -108,7 +108,7 @@ function formatSize(bytes: number | null | undefined): string {
             <div class="flex items-baseline justify-between gap-2">
                 <div class="text-sm font-semibold text-main dark:text-gray-100 truncate">{{ label }}</div>
                 <div class="text-xs text-right" :class="info?.exists ? 'text-green-700' : required ? 'text-orange-600' : 'text-gray-400'">
-                    <template v-if="info?.exists">已上传 · {{ formatSize(info.size) }}<template v-if="crop"> · 已调整范围</template></template>
+                    <template v-if="info?.exists">已上传 · {{ formatSize(info.size) }}<template v-if="info.width && info.height"> · {{ info.width }} × {{ info.height }} px</template></template>
                     <template v-else-if="readonly">未上传</template>
                     <template v-else>{{ required ? '未上传（必需）' : '未上传（可选）' }}</template>
                 </div>
@@ -119,12 +119,19 @@ function formatSize(bytes: number | null | undefined): string {
                 :class="picked ? 'bg-primary-600 text-white' : 'text-primary-800 dark:text-primary-300 ring-1 ring-primary-600/40 hover:bg-primary-100/60 dark:hover:bg-gray-700'"
                 class="h-8 px-3 self-end rounded-lg text-xs font-semibold whitespace-nowrap active:scale-95 transition outline-none focus-visible:ring-2 focus-visible:ring-primary-600">对调</button>
 
-            <div v-else-if="!readonly" class="flex items-center justify-end gap-1">
-                <button type="button" :disabled="busy" @click="pick"
+            <div v-else-if="!readonly || info?.exists" class="flex items-center justify-end gap-1">
+                <button v-if="!readonly" type="button" :disabled="busy" @click="pick"
                     class="h-8 px-3 rounded-lg text-xs font-semibold text-primary-800 bg-primary-100/70 hover:bg-primary-100 dark:text-primary-200 dark:bg-primary-900/50 dark:hover:bg-primary-900/80 disabled:opacity-50 transition">
                     {{ info?.exists ? '替换' : '上传' }}
                 </button>
-                <button v-if="ratio && info?.exists" type="button" :disabled="busy" title="调整显示范围" aria-label="调整显示范围"
+                <a v-if="info?.exists && info.download" :href="info.download" download title="下载图片" aria-label="下载图片"
+                    class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-primary-800 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                    </svg>
+                </a>
+                <button v-if="!readonly && ratio && info?.exists" type="button" :disabled="busy" title="调整显示范围" aria-label="调整显示范围"
                     @click="emit('crop')"
                     class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-primary-800 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 disabled:opacity-50 transition">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -132,7 +139,7 @@ function formatSize(bytes: number | null | undefined): string {
                         <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" />
                     </svg>
                 </button>
-                <button v-if="info?.exists" type="button" :disabled="busy" title="删除" aria-label="删除"
+                <button v-if="!readonly && info?.exists" type="button" :disabled="busy" title="删除" aria-label="删除"
                     @click="emit('remove')"
                     class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 transition">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

@@ -269,6 +269,27 @@ class CalendarEditTest extends TestCase
         $this->actingAs($user)->get("/api/calendar/{$c->id}/images/09/preview/thumb")->assertNotFound();
     }
 
+    public function test_images_report_their_pixel_size_and_can_be_downloaded(): void
+    {
+        Storage::fake('public');
+        $c = $this->calendar();
+        $user = $this->user();
+        $this->actingAs($user)->post("/api/calendar/{$c->id}/images/04", ['file' => UploadedFile::fake()->image('a.png', 800, 600)], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('images.04.width', 800)
+            ->assertJsonPath('images.04.height', 600)
+            ->assertJsonPath('images.04.download', "/api/calendar/{$c->id}/images/04/download")
+            ->assertJsonPath('images.05.width', null)
+            ->assertJsonPath('images.05.download', null);
+
+        $res = $this->actingAs($user)->get("/api/calendar/{$c->id}/images/04/download")->assertOk();
+        $this->assertStringContainsString("filename={$c->year}-04.jpg", $res->headers->get('content-disposition'));
+        $this->assertSame([800, 600], array_slice(getimagesizefromstring($res->baseResponse->getFile()->getContent()), 0, 2));
+
+        $this->actingAs($user)->get("/api/calendar/{$c->id}/images/05/download")->assertNotFound();
+        $this->actingAs($user)->get("/api/calendar/{$c->id}/images/99/download")->assertNotFound();
+    }
+
     public function test_command_optimizes_existing_images(): void
     {
         Storage::fake('public');
