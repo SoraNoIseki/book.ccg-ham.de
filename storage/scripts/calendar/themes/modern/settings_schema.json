@@ -321,7 +321,7 @@
         {
             "key": "show_decor",
             "group": "display",
-            "label": "显示星星与月亮装饰",
+            "label": "显示星星装饰",
             "type": "toggle",
             "default": true,
             "css": false

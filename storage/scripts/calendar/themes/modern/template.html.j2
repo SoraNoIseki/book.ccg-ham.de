@@ -1,7 +1,6 @@
-{# Decoration: stars and a crescent moon as inline SVG backgrounds, in the decor color of the design #}
+{# Decoration: stars as inline SVG backgrounds, in the decor color of the design #}
 {% set c = settings.decor_color|replace('#', '%23') %}
 {% set star %}data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='{{ c }}' d='M10 0C11 6 14 9 20 10C14 11 11 14 10 20C9 14 6 11 0 10C6 9 9 6 10 0Z'/%3E%3C/svg%3E{% endset %}
-{% set moon %}data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='{{ c }}' d='M40 5A29 29 0 1 0 59 44A23 23 0 1 1 40 5Z'/%3E%3C/svg%3E{% endset %}
 {# The dark scrim behind the verse: a 1x600 PNG (navy, alpha 0.78 at the bottom, 0.5 at 55%, 0 at the top). It is an image, not
    a CSS gradient, because PDF viewers draw a dark hairline across the photo at the top edge of a semi-transparent gradient. #}
 {% set scrim %}data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAJYCAYAAACjC4yfAAAAP0lEQVR42mPgEtNlYGJgYGBgYmBgYKQZaygaPxokoyE+GuKjxpOljQGvBEmKqWPKqJWjDh8Nq9GwGg2r4WAlAGeIBcMRyNmZAAAAAElFTkSuQmCC{% endset %}
@@ -19,9 +18,9 @@
         }
         .deco {
             background-repeat: no-repeat;
-            background-image: url("{{ moon }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}");
-            background-size: 16mm 16mm, 7mm 7mm, 4mm 4mm, 6mm 6mm, 3.5mm 3.5mm, 5mm 5mm;
-            background-position: right 22mm top 3mm, right 46mm top 3mm, right 10mm top 6mm, left 34mm top 4mm, left 20mm top 12mm, left 58mm top 13mm;
+            background-image: url("{{ star }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}"), url("{{ star }}");
+            background-size: 11mm 11mm, 7mm 7mm, 4mm 4mm, 6mm 6mm, 3.5mm 3.5mm, 5mm 5mm;
+            background-position: right 24mm top 5.5mm, right 46mm top 3mm, right 10mm top 6mm, left 34mm top 4mm, left 20mm top 12mm, left 58mm top 13mm;
         }
     </style>
     <link rel="stylesheet" href="{{ css_uri }}">

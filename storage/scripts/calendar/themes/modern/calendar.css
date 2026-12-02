@@ -1,6 +1,6 @@
 /* Modern theme: bright page, very large day number, lunar date and weekday so that they can be read from a distance.
    Page structure, fonts and reset come from base.css; the look is below. Values are CSS variables from this theme's
-   settings_schema.json plus the design's settings. The stars and the moon are drawn by the template (.deco). */
+   settings_schema.json plus the design's settings. The stars are drawn by the template (.deco). */
 @import "../../base.css";
 
 body { color: var(--text-color); }
