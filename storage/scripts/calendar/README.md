@@ -45,7 +45,7 @@ custom CSS on top, see below.
   `show_overlay`) are read from the settings with these names;
   a theme whose schema does not define them gets the defaults in `LAYOUT_DEFAULTS` (calendar_pdf.py).
 - Themes: `classic` (frozen original) and `modern` (bright page, very large day number, lunar date and weekday for
-  readability, a gradient behind the verse, and stars and a crescent moon beside the month title, drawn by the template
+  readability, a gradient behind the verse, and stars beside the month title, drawn by the template
   as inline SVG in the design's `decor_color`; switch off with `show_decor`). `modern` has its own template (stacked
   weekday, `.red-day` and `.weeks-N` classes, the decoration) and its own schema.
 - Geometry that is the same for every theme and computed in `calendar_pdf.py` (page size, header height, title box,
