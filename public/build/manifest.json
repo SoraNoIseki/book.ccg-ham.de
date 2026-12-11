@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DIqX3Bqq.css",
+    "file": "assets/app-DLuEGcVS.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,7 +9,7 @@
     "isEntry": true
   },
   "resources/css/project.css": {
-    "file": "assets/project-x1XGuNl0.css",
+    "file": "assets/project-B_SY1GJM.css",
     "name": "project",
     "names": [
       "project.css"
@@ -22,12 +22,12 @@
     "src": "resources/images/loading.gif"
   },
   "resources/js/app.ts": {
-    "file": "assets/app-BvFG3pR9.js",
+    "file": "assets/app-CFwGRuOC.js",
     "name": "app",
     "src": "resources/js/app.ts",
     "isEntry": true,
     "css": [
-      "assets/app-t-NDNhIP.css"
+      "assets/app-T8YI4haD.css"
     ]
   }
 }

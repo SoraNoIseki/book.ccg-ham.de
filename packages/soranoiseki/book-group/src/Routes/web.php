@@ -15,6 +15,8 @@ use Soranoiseki\BookGroup\Http\Controllers\SongAdminApiController;
 use Soranoiseki\BookGroup\Http\Controllers\TaskPlanController;
 use Soranoiseki\BookGroup\Http\Controllers\TaskPlanApiController;
 use Soranoiseki\BookGroup\Http\Controllers\Api\WebsiteApiController;
+use Soranoiseki\BookGroup\Http\Controllers\ElectionController;
+use Soranoiseki\BookGroup\Http\Controllers\ElectionApiController;
 
 
 Route::middleware(['web', 'auth'])->group(function () {
@@ -96,6 +98,21 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::put('/{calendar}/use-design', [CalendarApiController::class, 'useDesign'])->where('calendar', '[0-9]+')->name('book-group.calendar.api.use-design');
         Route::post('/{calendar}/preview', [CalendarApiController::class, 'preview'])->where('calendar', '[0-9]+')->name('book-group.calendar.api.preview');
         Route::post('/{calendar}/pdf', [CalendarApiController::class, 'pdf'])->where('calendar', '[0-9]+')->name('book-group.calendar.api.pdf');
+    });
+
+    Route::group(['prefix' => 'election', 'middleware' => 'role:election'], function() {
+        Route::get('/', [ElectionController::class, 'index'])->name('book-group.election.index');
+    });
+
+    // Changing name lists additionally needs "election_namelist" (checked in the controller).
+    Route::group(['prefix' => 'api/election', 'middleware' => 'role:election'], function() {
+        Route::get('/summary', [ElectionApiController::class, 'summary'])->name('book-group.election.api.summary');
+        Route::post('/namelists', [ElectionApiController::class, 'storeNamelist'])->name('book-group.election.api.namelists.store');
+        Route::put('/namelists/{namelist}', [ElectionApiController::class, 'updateNamelist'])->where('namelist', '[0-9]+')->name('book-group.election.api.namelists.update');
+        Route::delete('/namelists/{namelist}', [ElectionApiController::class, 'destroyNamelist'])->where('namelist', '[0-9]+')->name('book-group.election.api.namelists.destroy');
+        Route::get('/results', [ElectionApiController::class, 'results'])->name('book-group.election.api.results');
+        Route::post('/results', [ElectionApiController::class, 'storeResult'])->name('book-group.election.api.results.store');
+        Route::get('/results/{result}', [ElectionApiController::class, 'showResult'])->where('result', '[0-9]+')->name('book-group.election.api.results.show');
     });
 
     Route::group(['prefix' => 'planer', 'middleware' => 'role.wildcard:planer*'], function() {

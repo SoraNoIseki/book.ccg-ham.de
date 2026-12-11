@@ -41,6 +41,8 @@ class UpdateUserRolesCommand extends Command
             ['internal_name' => 'planer_write_service', 'name' => '服事安排（编辑：服务组）'],
             ['internal_name' => 'planer_write_management', 'name' => '服事安排（编辑：管堂组）'],
             ['internal_name' => 'planer_read', 'name' => '服事安排（查看）'],
+            ['internal_name' => 'election', 'name' => '选举计票'],
+            ['internal_name' => 'election_namelist', 'name' => '选举计票（修改名单）'],
         ];
 
         $migrations = [
