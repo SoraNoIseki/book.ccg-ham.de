@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useBulletinStore } from './store/bulletin';
 import StickyToolbar from '../shared/ui/StickyToolbar.vue';
@@ -10,6 +10,8 @@ import LastMonthTables from './components/LastMonthTables.vue';
 import AutoBlock from './components/AutoBlock.vue';
 import AutoTable from './components/AutoTable.vue';
 import FinanceView from './components/FinanceView.vue';
+import FinanceEditor from './finance/FinanceEditor.vue';
+import { useFinanceStore } from './finance/store';
 import { formatText } from './formatText';
 import { parseFinance, parsePreachTable, parseServiceTable } from './parseAuto';
 
@@ -17,6 +19,18 @@ const bulletin = useBulletinStore();
 const { isLoading, isSaving, isGenerating, isDirty, canGenerate, errors, successMessage, infoMessage, auto, autoError, nextMonth, previousMonth, year, month } = storeToRefs(bulletin);
 
 onMounted(() => bulletin.load());
+
+const financeEditor = useFinanceStore();
+const fileInput = ref<HTMLInputElement | null>(null);
+
+async function onFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) await financeEditor.importExcel(file, previousMonth.value.year, previousMonth.value.month);
+    input.value = ''; // the same file can be chosen again
+}
+
+const financeButton = 'inline-flex items-center h-9 px-4 rounded-xl text-sm font-semibold text-primary-800 bg-white ring-1 ring-primary-600/40 hover:bg-primary-100/60 active:scale-95 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-50 disabled:cursor-not-allowed dark:text-primary-200 dark:bg-gray-800 dark:ring-primary-400/50 dark:hover:bg-gray-700';
 
 // The blocks arrive as the text the bulletin script reads; show them as tables.
 const serviceRows = computed(() => parseServiceTable(auto.value?.service_table));
@@ -88,7 +102,7 @@ const sectionClass = 'rounded-2xl bg-white dark:bg-gray-800 shadow-sm ring-1 rin
                 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-bold">自动读取</h2>
-                        <p class="mt-1 text-sm text-gray-500">这些内容来自服事安排和财务数据库，在这里只读；要修改请到对应的页面。</p>
+                        <p class="mt-1 text-sm text-gray-500">这些内容来自服事安排和财务数据库。服事表和讲道表在这里只读，要修改请到服事安排页面；财务报告可以导入 Excel 更新。</p>
                     </div>
                     <button type="button" :disabled="isLoading" @click="bulletin.loadAuto()"
                         class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold text-primary-800 bg-white ring-1 ring-primary-600/40 hover:bg-primary-100/60 active:scale-95 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-50 dark:text-primary-200 dark:bg-gray-800 dark:ring-primary-400/50 dark:hover:bg-gray-700">
@@ -107,8 +121,21 @@ const sectionClass = 'rounded-2xl bg-white dark:bg-gray-800 shadow-sm ring-1 rin
                     <AutoTable :rows="preachRows" />
                 </AutoBlock>
                 <AutoBlock :title="`财务报告（${previousMonth.year} 年 ${previousMonth.month} 月）`"
-                    :source="`财务 · ${auto?.keys.finance ?? '--'}`" :empty="!finance">
+                    :source="`财务 · ${auto?.keys.finance ?? '--'}`">
+                    <div class="mb-4 flex flex-wrap items-center gap-3">
+                        <input ref="fileInput" type="file" accept=".xlsx,.xls" class="sr-only" tabindex="-1" @change="onFile" />
+                        <button type="button" :disabled="financeEditor.isBusy || financeEditor.isSaving" :class="financeButton"
+                            @click="fileInput?.click()">
+                            {{ financeEditor.isBusy ? '读取中...' : '导入财务 Excel' }}
+                        </button>
+                        <button type="button" :disabled="financeEditor.isBusy || financeEditor.isSaving" :class="financeButton"
+                            @click="financeEditor.edit(previousMonth.year, previousMonth.month)">
+                            手动编辑
+                        </button>
+                    </div>
+                    <FinanceEditor v-if="financeEditor.open" @saved="bulletin.loadAuto()" />
                     <FinanceView v-if="finance" :finance="finance" />
+                    <p v-else-if="!financeEditor.open" class="rounded-xl border border-dashed border-gray-300 dark:border-gray-600 p-4 text-sm text-gray-500">这个月还没有财务数据，可以导入 Excel。</p>
                 </AutoBlock>
             </section>
         </div>

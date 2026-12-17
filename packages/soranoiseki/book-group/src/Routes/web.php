@@ -14,6 +14,7 @@ use Soranoiseki\BookGroup\Http\Controllers\SongApiController;
 use Soranoiseki\BookGroup\Http\Controllers\SongAdminApiController;
 use Soranoiseki\BookGroup\Http\Controllers\BulletinApiController;
 use Soranoiseki\BookGroup\Http\Controllers\BulletinController;
+use Soranoiseki\BookGroup\Http\Controllers\FinanceApiController;
 use Soranoiseki\BookGroup\Http\Controllers\TaskPlanController;
 use Soranoiseki\BookGroup\Http\Controllers\TaskPlanApiController;
 use Soranoiseki\BookGroup\Http\Controllers\Api\WebsiteApiController;
@@ -45,6 +46,12 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::put('/', [BulletinApiController::class, 'save'])->name('book-group.bulletin.api.save');
         Route::post('/generate', [BulletinApiController::class, 'generate'])->name('book-group.bulletin.api.generate');
         Route::get('/auto', [BulletinApiController::class, 'auto'])->name('book-group.bulletin.api.auto');
+    });
+
+    Route::group(['prefix' => 'api/finance', 'middleware' => 'role:bulletin'], function() {
+        Route::get('/', [FinanceApiController::class, 'show'])->name('book-group.finance.api.show');
+        Route::post('/parse', [FinanceApiController::class, 'parse'])->name('book-group.finance.api.parse');
+        Route::put('/', [FinanceApiController::class, 'save'])->name('book-group.finance.api.save');
     });
 
     Route::group(['prefix' => 'songs', 'middleware' => 'role:songs_management'], function() {
