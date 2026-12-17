@@ -14,7 +14,7 @@ import { formatText } from './formatText';
 import { parseFinance, parsePreachTable, parseServiceTable } from './parseAuto';
 
 const bulletin = useBulletinStore();
-const { isLoading, isSaving, isDirty, errors, successMessage, infoMessage, auto, autoError, nextMonth, previousMonth, year, month } = storeToRefs(bulletin);
+const { isLoading, isSaving, isGenerating, isDirty, canGenerate, errors, successMessage, infoMessage, auto, autoError, nextMonth, previousMonth, year, month } = storeToRefs(bulletin);
 
 onMounted(() => bulletin.load());
 
@@ -32,7 +32,8 @@ const sectionClass = 'rounded-2xl bg-white dark:bg-gray-800 shadow-sm ring-1 rin
             <div class="flex flex-wrap justify-between gap-x-4 transition-all duration-300 ease-out"
                 :class="stuck ? 'items-center gap-y-2' : 'items-end gap-y-4'">
                 <MonthSelector :compact="stuck" />
-                <button type="button" :disabled="isSaving || isLoading || !isDirty" @click="bulletin.save()"
+                <div class="flex flex-wrap items-center gap-3">
+                <button type="button" :disabled="isSaving || isGenerating || isLoading || !isDirty" @click="bulletin.save()"
                     :class="stuck ? 'h-9' : 'h-11'"
                     class="inline-flex items-center gap-2 px-5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary-500 to-primary-700 shadow-md shadow-primary-700/25 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ease-out disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-600 outline-none">
                     <svg v-if="!isSaving" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -46,6 +47,21 @@ const sectionClass = 'rounded-2xl bg-white dark:bg-gray-800 shadow-sm ring-1 rin
                     </svg>
                     {{ isSaving ? '保存中...' : '保存' }}
                 </button>
+                <button type="button" :disabled="isSaving || isGenerating || isLoading || !canGenerate"
+                    :title="canGenerate ? '' : '请先填写年度主题、本月金句、报告事项和代祷事项'" @click="bulletin.generate()"
+                    :class="stuck ? 'h-9' : 'h-11'"
+                    class="inline-flex items-center gap-2 px-5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary-500 to-primary-700 shadow-md shadow-primary-700/25 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ease-out disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-600 outline-none">
+                    <svg v-if="!isGenerating" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                    </svg>
+                    <svg v-else class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3" />
+                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                    </svg>
+                    {{ isGenerating ? '生成中...' : '保存并生成月报' }}
+                </button>
+                </div>
             </div>
         </StickyToolbar>
 

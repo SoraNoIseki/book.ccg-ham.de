@@ -6,7 +6,10 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Soranoiseki\Core\Controllers\Controller;
 use Soranoiseki\Core\Traits\ApiResponser;
+use Soranoiseki\BookGroup\Http\Requests\GenerateBulletinRequest;
 use Soranoiseki\BookGroup\Http\Requests\SaveBulletinRequest;
+use Soranoiseki\BookGroup\Services\BulletinGenerator;
+use Symfony\Component\Process\Exception\ProcessFailedException;
 use Soranoiseki\BookGroup\Services\BulletinContentService;
 use Soranoiseki\BookGroup\Services\BulletinRecordService;
 
@@ -17,6 +20,7 @@ class BulletinApiController extends Controller
     public function __construct(
         protected BulletinContentService $content,
         protected BulletinRecordService $records,
+        protected BulletinGenerator $generator,
     ) {
     }
 
@@ -41,6 +45,30 @@ class BulletinApiController extends Controller
         $this->records->save((int) $data['year'], (int) $data['month'], $data['content']);
 
         return $this->respondSuccess(['message' => '已保存。']);
+    }
+
+    /**
+     * POST /api/bulletin/generate
+     *
+     * Saves the hand-filled content and returns the bulletin as a .docx download.
+     */
+    public function generate(GenerateBulletinRequest $request)
+    {
+        $data = $request->validated();
+        $year = (int) $data['year'];
+        $month = (int) $data['month'];
+
+        $this->records->save($year, $month, $data['content']);
+
+        try {
+            $docx = $this->generator->generate($year, $month, $data['content']);
+        } catch (ProcessFailedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+
+        return response()->download($docx, "bulletin-{$year}-{$month}.docx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ]);
     }
 
     /**

@@ -43,6 +43,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::group(['prefix' => 'api/bulletin', 'middleware' => 'role:bulletin'], function() {
         Route::get('/', [BulletinApiController::class, 'show'])->name('book-group.bulletin.api.show');
         Route::put('/', [BulletinApiController::class, 'save'])->name('book-group.bulletin.api.save');
+        Route::post('/generate', [BulletinApiController::class, 'generate'])->name('book-group.bulletin.api.generate');
         Route::get('/auto', [BulletinApiController::class, 'auto'])->name('book-group.bulletin.api.auto');
     });
 

@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import axios from "axios";
 import type { ApiEnvelope, BulletinAuto, BulletinContent, BulletinShow } from "../types";
 import { getQueryParam, setQueryParam } from "@book/ppt/url";
-import { setupAxiosCsrf, extractErrors } from "@book/shared/http";
+import { setupAxiosCsrf, extractErrors, downloadBlob } from "@book/shared/http";
 import { assemble, bibleCell, daysOnWeekday, emptyTable, FRIDAY, parse, SUNDAY, sundayCell } from "../lastMonth";
 import type { LastMonthTable } from "../lastMonth";
 
@@ -58,6 +58,7 @@ export const useBulletinStore = defineStore("bulletin", {
 
             isLoading: false,
             isSaving: false,
+            isGenerating: false,
             autoError: null as string | null,
             errors: [] as string[],
             successMessage: null as string | null,
@@ -71,6 +72,12 @@ export const useBulletinStore = defineStore("bulletin", {
                 .filter((k) => !(LAST_MONTH_FIELDS as readonly string[]).includes(k))
                 .some((k) => state.content[k] !== state.saved[k]);
             return textChanged || JSON.stringify(state.lastMonth) !== state.lastMonthSaved;
+        },
+
+        /** The bulletin needs these paragraphs; the rest comes from the databases. */
+        canGenerate(state): boolean {
+            return (["year_scripture", "month_scripture", "reports", "pray_items"] as const)
+                .every((k) => state.content[k].trim() !== "");
         },
 
         /**
@@ -169,6 +176,36 @@ export const useBulletinStore = defineStore("bulletin", {
                 this.errors = await extractErrors(e, FALLBACK_ERROR);
             } finally {
                 this.isSaving = false;
+            }
+        },
+
+        /** Save, make the bulletin on the server and download the .docx. */
+        async generate(): Promise<void> {
+            this.errors = [];
+            this.successMessage = null;
+            this.infoMessage = null;
+            this.isGenerating = true;
+
+            try {
+                const lines = assemble(this.previousMonth.year, this.previousMonth.month, this.lastMonth);
+                const content = { ...this.content, ...lines };
+                const res = await axios.post<Blob>(
+                    "/api/bulletin/generate",
+                    { year: this.year, month: this.month, content },
+                    { responseType: "blob" },
+                );
+                downloadBlob(res, `bulletin-${this.year}-${this.month}.docx`);
+                // the server saved the content before making the bulletin
+                this.content = content;
+                this.saved = { ...content };
+                this.lastMonthSaved = JSON.stringify(this.lastMonth);
+                this.lastMonthUnmatched = [];
+                this.exists = true;
+                this.successMessage = `已保存并生成 ${this.nextMonth.year} 年 ${this.nextMonth.month} 月份月报。请用 Word 打开检查排版，再导出 PDF。`;
+            } catch (e) {
+                this.errors = await extractErrors(e, "生成月报失败，请稍后重试。");
+            } finally {
+                this.isGenerating = false;
             }
         },
 
