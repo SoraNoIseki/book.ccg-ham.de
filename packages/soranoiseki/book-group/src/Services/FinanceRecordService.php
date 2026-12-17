@@ -122,7 +122,7 @@ class FinanceRecordService
             foreach ($fields as $i => $field) {
                 $amount = FinanceExcelParser::number($entries[$i]['amount'] ?? null) ?? 0.0;
                 $set[$field] = $amount;
-                $set[$field . '_note'] = trim((string) ($entries[$i]['note'] ?? ''));
+                $set[$field . '_note'] = trim((string) ($entries[$i]['note'] ?? '')) ?: self::placeholder($field);
                 $sums[$kind] += $amount;
             }
         }
@@ -141,5 +141,16 @@ class FinanceRecordService
         }
 
         return [$set, $unset];
+    }
+
+    /** The desktop program names the empty "other" slots like this; keep that so both agree. */
+    private static function placeholder(string $field): string
+    {
+        return match (true) {
+            $field === 'income_offering_others' => '其它进项1',
+            $field === 'income_offering_others2' => '其它进项2',
+            (bool) preg_match('/^expense_other_cost_(\d+)$/', $field, $m) => '其它费用' . $m[1],
+            default => '',
+        };
     }
 }
