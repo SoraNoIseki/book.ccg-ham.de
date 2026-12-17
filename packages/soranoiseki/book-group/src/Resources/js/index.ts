@@ -5,6 +5,7 @@ import AppPptGenerator from "./ppt/App.vue";
 import AppCalendar from "./calendar/App.vue";
 import AppLibrary from "./library/App.vue";
 import AppElection from "./election/App.vue";
+import AppBulletin from "./bulletin/App.vue";
 
 export {
     AppSongs,
@@ -14,4 +15,5 @@ export {
     AppCalendar,
     AppLibrary,
     AppElection,
+    AppBulletin,
 }
