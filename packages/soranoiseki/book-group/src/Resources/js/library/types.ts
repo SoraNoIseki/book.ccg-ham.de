@@ -99,4 +99,6 @@ export interface BookEdit {
     author: string;
     publisher: string;
     category: string;
+    /** Only sent when a re-scan found a new cover */
+    cover_url?: string;
 }

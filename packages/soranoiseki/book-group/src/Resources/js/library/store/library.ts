@@ -370,6 +370,68 @@ export const useLibraryStore = defineStore("library", {
             }
         },
 
+        /**
+         * Re-scan: ask Google Books again for the ISBN of an existing book (ignoring the server cache) and
+         * return the fresh details. Nothing is saved - the edit form shows them and the manager decides.
+         */
+        async rescanIsbn(isbn: string): Promise<{ title: string | null; subtitle: string | null; author: string | null; publisher: string | null; cover_url: string | null } | null> {
+            this.isLookingUpIsbn = true;
+            this.errors = [];
+            this.successMessage = null;
+            try {
+                const { data } = await axios.get("/api/library/metadata", { params: { isbn, refresh: 1 } });
+                if (data.lookup_error) {
+                    this.errors = [data.lookup_error];
+                    return null;
+                }
+                if (!data.metadata) {
+                    this.errors = ["没有在网上找到这本书的资料，请手动修改。"];
+                    return null;
+                }
+                return data.metadata;
+            } catch (e) {
+                this.errors = await extractErrors(e, FALLBACK_ERROR);
+                return null;
+            } finally {
+                this.isLookingUpIsbn = false;
+            }
+        },
+
+        /** Delete one copy of a book (managers). */
+        async deleteCopy(copyId: number): Promise<boolean> {
+            this.isBusy = true;
+            this.errors = [];
+            try {
+                const { data } = await axios.delete(`/api/library/copies/${copyId}`);
+                this.applyBook(data.book);
+                this.successMessage = data.message;
+                return true;
+            } catch (e) {
+                this.errors = await extractErrors(e, FALLBACK_ERROR);
+                return false;
+            } finally {
+                this.isBusy = false;
+            }
+        },
+
+        /** Delete a whole book with all its copies (managers). */
+        async deleteBook(book: BookInfo): Promise<boolean> {
+            this.isBusy = true;
+            this.errors = [];
+            try {
+                const { data } = await axios.delete(`/api/library/books/${book.id}`);
+                this.result = null;
+                await Promise.all([this.loadBooks(true), this.loadSummary()]);
+                this.successMessage = data.message;
+                return true;
+            } catch (e) {
+                this.errors = await extractErrors(e, FALLBACK_ERROR);
+                return false;
+            } finally {
+                this.isBusy = false;
+            }
+        },
+
         /** The ISBN is already in the library and the manager confirmed: add one more copy. */
         async addCopy(book: BookInfo): Promise<boolean> {
             this.isBusy = true;

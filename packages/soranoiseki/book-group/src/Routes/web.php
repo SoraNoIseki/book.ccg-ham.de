@@ -56,6 +56,8 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/books', [LibraryApiController::class, 'books'])->name('library.api.books');
         Route::post('/books', [LibraryApiController::class, 'saveBook'])->name('library.api.books.save');
         Route::patch('/books/{book}', [LibraryApiController::class, 'updateBook'])->where('book', '[0-9]+')->name('library.api.books.update');
+        Route::delete('/books/{book}', [LibraryApiController::class, 'deleteBook'])->where('book', '[0-9]+')->name('library.api.books.delete');
+        Route::delete('/copies/{copy}', [LibraryApiController::class, 'deleteCopy'])->where('copy', '[0-9]+')->name('library.api.copies.delete');
         Route::post('/books/{book}/copies', [LibraryApiController::class, 'addCopy'])->where('book', '[0-9]+')->name('library.api.books.add-copy');
         Route::get('/lookup', [LibraryApiController::class, 'lookup'])->name('library.api.lookup');
         Route::get('/metadata', [LibraryApiController::class, 'metadata'])->name('library.api.metadata');
