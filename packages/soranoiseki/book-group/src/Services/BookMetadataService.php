@@ -14,11 +14,13 @@ class BookMetadataService
 {
     /**
      * @return array{title:?string,subtitle:?string,author:?string,publisher:?string,cover_url:?string}|null  null = ISBN not found
+     * @param bool $refresh ignore the cached answer and ask Google Books again
      * @throws BookLookupException when the lookup service itself is unusable (no key, quota used up, outage)
      */
-    public function find(string $isbn): ?array
+    public function find(string $isbn, bool $refresh = false): ?array
     {
-        $cached = BookDatabase::where('isbn', $isbn)->first();
+        // $refresh skips the cache and overwrites it with the fresh answer (re-scan of a book).
+        $cached = $refresh ? null : BookDatabase::where('isbn', $isbn)->first();
         if ($cached) {
             return $this->map(json_decode((string) $cached->data, true) ?: []);
         }
@@ -48,7 +50,7 @@ class BookMetadataService
         }
 
         $info = $response->json('items.0.volumeInfo', []);
-        BookDatabase::create(['isbn' => $isbn, 'data' => json_encode($info)]);
+        BookDatabase::updateOrCreate(['isbn' => $isbn], ['data' => json_encode($info)]);
 
         return $this->map($info);
     }
