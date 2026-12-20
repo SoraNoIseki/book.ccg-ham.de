@@ -12,6 +12,7 @@ use Soranoiseki\BookGroup\Models\Library\Book;
 use Soranoiseki\BookGroup\Models\Library\Copy;
 use Soranoiseki\BookGroup\Models\Library\Loan;
 use Soranoiseki\BookGroup\Models\Library\Member;
+use Soranoiseki\BookGroup\Services\BookLookupException;
 use Soranoiseki\BookGroup\Services\BookMetadataService;
 use Soranoiseki\BookGroup\Services\LibraryService;
 use Soranoiseki\Core\Controllers\Controller;
@@ -113,11 +114,16 @@ class LibraryApiController extends Controller
 
         // A book we already have needs no web lookup.
         $info = null;
+        $lookupError = null;
         if (!$existing) {
             try {
                 $info = $this->metadata->find($isbn);
+            } catch (BookLookupException $e) {
+                report($e);
+                $lookupError = $e->getMessage();
             } catch (\Throwable $e) {
                 report($e);
+                $lookupError = '在线查询出错（API 错误），请稍后重试或手动填写。';
             }
         }
 
@@ -125,6 +131,7 @@ class LibraryApiController extends Controller
             'success' => true,
             'isbn' => $isbn,
             'metadata' => $info,
+            'lookup_error' => $lookupError,
             'existing' => $existing ? $this->bookPayload($existing) : null,
         ]);
     }

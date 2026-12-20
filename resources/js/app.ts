@@ -56,3 +56,7 @@ appCalendar.mount("#app-calendar");
 const appLibrary = createApp(BookGroupApps.AppLibrary);
 appLibrary.use(createPinia());
 appLibrary.mount("#app-library");
+
+const appElection = createApp(BookGroupApps.AppElection);
+appElection.use(createPinia());
+appElection.mount("#app-election");

@@ -4,6 +4,7 @@ import AppTaskPlan from "./task-plan/App.vue";
 import AppPptGenerator from "./ppt/App.vue";
 import AppCalendar from "./calendar/App.vue";
 import AppLibrary from "./library/App.vue";
+import AppElection from "./election/App.vue";
 
 export {
     AppSongs,
@@ -12,4 +13,5 @@ export {
     AppPptGenerator,
     AppCalendar,
     AppLibrary,
+    AppElection,
 }

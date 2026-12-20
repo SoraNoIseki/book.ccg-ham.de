@@ -1,0 +1,148 @@
+name: Security
+
+# Branch mapping from the GitLab pipeline: dev -> develop, stage -> master.
+on:
+  push:
+    branches: [develop, master]
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 05:00 UTC, runs on the default branch (master)
+  workflow_dispatch: # manual run: full-history secret scan
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    if: github.event_name == 'push' && github.ref_name == 'master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Never fail on findings, the reports are kept as an archive
+      - name: npm audit
+        run: |
+          npm audit --json > npm-audit-report.json || true
+          npm audit || true
+
+      - name: composer audit
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app composer:2 audit --locked --format=json > composer-audit-report.json || true
+          docker run --rm -v "$PWD:/app" -w /app composer:2 audit --locked || true
+
+      - name: Summary
+        run: |
+          {
+            echo "dependency audit summary"
+            echo "date:   $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "commit: $GITHUB_SHA"
+            echo "branch: $GITHUB_REF_NAME"
+            echo
+            echo "npm"
+            for sev in critical high moderate low info total; do
+              printf '%-9s %s\n' "$sev:" "$(jq -r --arg s "$sev" '.metadata.vulnerabilities[$s] // "n/a"' npm-audit-report.json)"
+            done
+            echo
+            echo "composer"
+            for sev in critical high medium low; do
+              printf '%-9s %s\n' "$sev:" "$(jq --arg s "$sev" '[.advisories[]?[]? | select(.severity == $s)] | length' composer-audit-report.json)"
+            done
+            printf '%-9s %s\n' "total:" "$(jq '[.advisories[]?[]?] | length' composer-audit-report.json)"
+          } | tee dependency-audit-summary.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-${{ github.sha }}
+          retention-days: 90
+          path: |
+            npm-audit-report.json
+            composer-audit-report.json
+            dependency-audit-summary.txt
+
+  grype-scan:
+    if: (github.event_name == 'push' && github.ref_name == 'master') || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install syft and grype
+        run: |
+          curl -sSfL https://get.anchore.io/grype | sudo sh -s -- -b /usr/local/bin
+          curl -sSfL https://get.anchore.io/syft | sudo sh -s -- -b /usr/local/bin
+
+      # SBOM from both lock files (npm and composer). node_modules and vendor are not installed here.
+      - name: Build SBOM
+        env:
+          SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true" # axios, laravel-echo etc. are devDependencies but end up in the build
+        run: syft dir:. -o syft-json > sbom.json
+
+      # Findings with severity High or Critical (fixed or not) fail the job. Lower severities are only archived.
+      # The exit code is kept in RC so that the summary is written before the job fails.
+      - name: grype
+        run: |
+          RC=0
+          grype sbom:sbom.json -o table -o json=grype-report.json --fail-on high || RC=$?
+          {
+            echo "grype summary"
+            echo "date:   $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "commit: $GITHUB_SHA"
+            echo "branch: $GITHUB_REF_NAME"
+            for sev in Critical High Medium Low Negligible Unknown; do
+              echo "$sev: $(jq --arg s "$sev" '[.matches[] | select(.vulnerability.severity == $s)] | length' grype-report.json)"
+            done
+            echo "total: $(jq '.matches | length' grype-report.json)"
+          } | tee grype-summary.txt
+          exit $RC
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grype-${{ github.sha }}
+          retention-days: 90
+          path: |
+            grype-report.json
+            grype-summary.txt
+
+  betterleaks:
+    if: (github.event_name == 'push' && github.ref_name == 'develop') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, otherwise the scanner only sees the last commit
+
+      - name: betterleaks
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Manual run: whole history. Otherwise: only the commits of this push.
+          # Falls back to the whole history for new branches and force pushes (old commit no longer present).
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] \
+            || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            RANGE="$GITHUB_SHA"
+          else
+            RANGE="$BEFORE..$GITHUB_SHA"
+          fi
+          echo "Scanning: $RANGE"
+
+          CONFIG=""
+          if [ -f .gitleaks.toml ]; then CONFIG="--config /repo/.gitleaks.toml"; fi
+
+          docker run --rm --entrypoint "" \
+            -v "$PWD:/repo" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            ghcr.io/betterleaks/betterleaks:v1.9.0 \
+            betterleaks git . $CONFIG --redact --no-banner -v \
+              --log-opts="$RANGE" -f json -r "betterleaks-${GITHUB_SHA::8}.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: betterleaks-${{ github.sha }}
+          retention-days: 90
+          path: betterleaks-*.json

@@ -38,5 +38,6 @@ Icon?
 
 # Scratch folders and Python caches
 /_tmp/
+/temp/
 __pycache__/
 *.pyc
