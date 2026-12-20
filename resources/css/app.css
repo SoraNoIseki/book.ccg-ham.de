@@ -69,3 +69,18 @@
         --ms-group-label-color: #e5e7eb;
     }
 }
+
+/*
+ * Stop iOS Safari from zooming in when a form field is focused. Safari zooms whenever the field's
+ * font size is below 16px (our fields use text-sm = 14px) and does not zoom back out on its own.
+ * Only touch devices are affected, so desktop keeps the compact size. !important is needed because
+ * the text-* utility classes on the fields have a higher specificity than a plain element selector.
+ * Pinch-zoom stays available (the viewport is not locked), which keeps the page accessible.
+ */
+@media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
