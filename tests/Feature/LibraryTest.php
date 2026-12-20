@@ -168,6 +168,25 @@ class LibraryTest extends TestCase
             ->assertOk()->assertJsonPath('existing.id', $book->id)->assertJsonPath('metadata', null);
     }
 
+    public function test_metadata_reports_missing_key_and_exhausted_quota_as_api_error(): void
+    {
+        $manager = $this->user(['library', 'library_management']);
+
+        config(['services.google_books.key' => '']);
+        \Illuminate\Support\Facades\Http::fake(fn () => throw new \RuntimeException('no request expected without a key'));
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('metadata', null)->assertJsonPath('lookup_error', fn ($m) => str_contains($m, 'API Key'));
+
+        config(['services.google_books.key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['error' => ['code' => 429]], 429)]);
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('lookup_error', fn ($m) => str_contains($m, '额度'));
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['totalItems' => 0])]);
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('lookup_error', null);
+    }
+
     public function test_manager_can_edit_a_book_and_renaming_the_code_renames_the_copies(): void
     {
         $book = $this->book(2, ['isbn' => null]);

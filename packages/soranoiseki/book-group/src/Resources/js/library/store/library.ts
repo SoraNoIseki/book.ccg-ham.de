@@ -340,6 +340,8 @@ export const useLibraryStore = defineStore("library", {
                     draft.author = m.author ?? "";
                     draft.publisher = m.publisher ?? "";
                     draft.cover_url = m.cover_url ?? "";
+                } else if (data.lookup_error) {
+                    this.errors = [data.lookup_error];
                 } else if (!data.existing) {
                     this.errors = ["没有在网上找到这本书的资料，请手动填写。"];
                 }
