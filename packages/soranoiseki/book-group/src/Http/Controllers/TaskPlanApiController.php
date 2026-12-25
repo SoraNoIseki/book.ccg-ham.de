@@ -37,6 +37,7 @@ use Soranoiseki\BookGroup\Models\TaskPlan\{
     TeenageInfo,
     TopicInfo,
     CleanupAfterInfo,
+    CleanupRestroomInfo,
     EducationWorshipInfo,
 };
 use App\Services\MqttService;
@@ -310,6 +311,11 @@ class TaskPlanApiController extends Controller
                         break;
                     case '管堂组收拾':
                         $plans = CleanupAfterInfo::raw(function($collection) use ($groupId) {
+                            return $collection->findOne(['group_id' => $groupId]);
+                        });
+                        break;
+                    case '管堂组卫生间':
+                        $plans = CleanupRestroomInfo::raw(function($collection) use ($groupId) {
                             return $collection->findOne(['group_id' => $groupId]);
                         });
                         break;
@@ -602,6 +608,21 @@ class TaskPlanApiController extends Controller
                     $plans->save();
                 } else {
                     $plans = new CleanupAfterInfo();
+                    $plans->group_id = $groupId;
+                    $plans->initWeekAttributes();
+                    $plans->setWeekAttribute($weekOfMonth, $value);
+                    $plans->save();
+                }
+                break;
+            case '管堂组卫生间':
+                $plans = CleanupRestroomInfo::raw(function($collection) use ($groupId) {
+                    return $collection->findOne(['group_id' => $groupId]);
+                });
+                if ($plans) {
+                    $plans->setWeekAttribute($weekOfMonth, $value);
+                    $plans->save();
+                } else {
+                    $plans = new CleanupRestroomInfo();
                     $plans->group_id = $groupId;
                     $plans->initWeekAttributes();
                     $plans->setWeekAttribute($weekOfMonth, $value);
