@@ -35,6 +35,11 @@
                             {{ __('Songs') }}
                         </x-nav-link>
                     @endif
+                    @if (Auth::user()->hasRole('bulletin'))
+                        <x-nav-link :href="route('book-group.bulletin.index')" :active="request()->routeIs('book-group.bulletin.index')">
+                            {{ __('Bulletin') }}
+                        </x-nav-link>
+                    @endif
                     @if (Auth::user()->hasRole('election'))
                         <x-nav-link :href="route('book-group.election.index')" :active="request()->routeIs('book-group.election.index')">
                             {{ __('Election') }}
@@ -123,6 +128,11 @@
             @if (Auth::user()->hasRole('songs_management'))
                 <x-responsive-nav-link :href="route('book-group.song.index')" :active="request()->routeIs('book-group.song.index')">
                     {{ __('Songs') }}
+                </x-responsive-nav-link>
+            @endif
+            @if (Auth::user()->hasRole('bulletin'))
+                <x-responsive-nav-link :href="route('book-group.bulletin.index')" :active="request()->routeIs('book-group.bulletin.index')">
+                    {{ __('Bulletin') }}
                 </x-responsive-nav-link>
             @endif
             @if (Auth::user()->hasRole('election'))

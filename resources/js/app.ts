@@ -60,3 +60,7 @@ appLibrary.mount("#app-library");
 const appElection = createApp(BookGroupApps.AppElection);
 appElection.use(createPinia());
 appElection.mount("#app-election");
+
+const appBulletin = createApp(BookGroupApps.AppBulletin);
+appBulletin.use(createPinia());
+appBulletin.mount("#app-bulletin");
