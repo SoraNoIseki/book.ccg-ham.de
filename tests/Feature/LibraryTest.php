@@ -168,6 +168,94 @@ class LibraryTest extends TestCase
             ->assertOk()->assertJsonPath('existing.id', $book->id)->assertJsonPath('metadata', null);
     }
 
+    public function test_metadata_reports_missing_key_and_exhausted_quota_as_api_error(): void
+    {
+        $manager = $this->user(['library', 'library_management']);
+
+        config(['services.google_books.key' => '']);
+        \Illuminate\Support\Facades\Http::fake(fn () => throw new \RuntimeException('no request expected without a key'));
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('metadata', null)->assertJsonPath('lookup_error', fn ($m) => str_contains($m, 'API Key'));
+
+        config(['services.google_books.key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['error' => ['code' => 429]], 429)]);
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('lookup_error', fn ($m) => str_contains($m, '额度'));
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['totalItems' => 0])]);
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=9786269985234')
+            ->assertOk()->assertJsonPath('lookup_error', null);
+    }
+
+    public function test_rescan_bypasses_cache_and_never_saves(): void
+    {
+        $book = $this->book(1, ['title' => 'Alt']);
+        $manager = $this->user(['library', 'library_management']);
+        config(['services.google_books.key' => 'test-key']);
+        \Soranoiseki\BookGroup\Models\Library\BookDatabase::create(['isbn' => $book->isbn, 'data' => json_encode(['title' => 'Cached'])]);
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+            'totalItems' => 1, 'items' => [['volumeInfo' => ['title' => 'Neu', 'authors' => ['A', 'B'], 'publisher' => 'Verlag']]],
+        ])]);
+
+        $this->actingAs($manager)->getJson('/api/library/metadata?isbn=' . $book->isbn . '&refresh=1')
+            ->assertOk()->assertJsonPath('metadata.title', 'Neu')->assertJsonPath('metadata.author', 'A, B')
+            ->assertJsonPath('lookup_error', null);
+
+        // The cache now holds the fresh answer, the book itself is untouched until the manager saves.
+        $this->assertSame('Neu', json_decode(\Soranoiseki\BookGroup\Models\Library\BookDatabase::where('isbn', $book->isbn)->value('data'), true)['title']);
+        $this->assertSame('Alt', $book->fresh()->title);
+        $this->assertDatabaseCount('book_database', 1);
+    }
+
+    public function test_manager_can_delete_a_copy_but_not_a_borrowed_or_the_last_one(): void
+    {
+        $book = $this->book(3);
+        [$c1, $c2, $c3] = $book->copies->all();
+        $user = $this->user();
+        $manager = $this->user(['library', 'library_management']);
+
+        $this->actingAs($user)->deleteJson("/api/library/copies/{$c2->id}")->assertForbidden();
+
+        // borrowed copy: refused
+        app(LibraryService::class)->borrow($c2, Member::create(['first_name' => 'Max']));
+        $this->actingAs($manager)->deleteJson("/api/library/copies/{$c2->id}")->assertStatus(422);
+        $this->assertDatabaseHas('library_copies', ['id' => $c2->id]);
+
+        // free copy: removed, the others keep their numbers and labels
+        $res = $this->actingAs($manager)->deleteJson("/api/library/copies/{$c3->id}")->assertOk();
+        $this->assertCount(2, $res->json('book.copies'));
+        $this->assertDatabaseMissing('library_copies', ['id' => $c3->id]);
+        $this->assertDatabaseHas('library_copies', ['id' => $c1->id, 'code' => $book->code . '.1']);
+
+        // new copy gets the next free number, not a reused one
+        $this->actingAs($manager)->postJson("/api/library/books/{$book->id}/copies")->assertOk();
+        $this->assertDatabaseHas('library_copies', ['book_id' => $book->id, 'number' => 4]);
+
+        // the last copy cannot be deleted on its own
+        $single = $this->book(1);
+        $this->actingAs($manager)->deleteJson('/api/library/copies/' . $single->copies[0]->id)->assertStatus(422);
+        $this->assertDatabaseHas('library_copies', ['id' => $single->copies[0]->id]);
+    }
+
+    public function test_manager_can_delete_a_whole_book_unless_a_copy_is_borrowed(): void
+    {
+        $book = $this->book(2);
+        $user = $this->user();
+        $manager = $this->user(['library', 'library_management']);
+        $loan = app(LibraryService::class)->borrow($book->copies[0], Member::create(['first_name' => 'Max']));
+
+        $this->actingAs($user)->deleteJson("/api/library/books/{$book->id}")->assertForbidden();
+        $this->actingAs($manager)->deleteJson("/api/library/books/{$book->id}")->assertStatus(422);
+        $this->assertDatabaseHas('library_books', ['id' => $book->id]);
+
+        app(LibraryService::class)->return($book->copies[0]);
+        $this->actingAs($manager)->deleteJson("/api/library/books/{$book->id}")->assertOk()->assertJsonPath('success', true);
+        $this->assertDatabaseMissing('library_books', ['id' => $book->id]);
+        $this->assertDatabaseCount('library_copies', 0);
+        $this->assertDatabaseMissing('library_loans', ['id' => $loan->id]);
+    }
+
     public function test_manager_can_edit_a_book_and_renaming_the_code_renames_the_copies(): void
     {
         $book = $this->book(2, ['isbn' => null]);

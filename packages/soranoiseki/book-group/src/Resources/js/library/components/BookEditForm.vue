@@ -22,10 +22,41 @@ const form = ref<BookEdit>({
     category: props.book.category ?? '',
 });
 
+const coverUrl = ref<string | null>(null); // set by a re-scan, saved together with the other fields
+const { isLookingUpIsbn } = storeToRefs(lib);
+const rescanned = ref(false);
+
+/** Ask Google Books again and fill the form with the answer; the manager still has to press save. */
+async function rescan(): Promise<void> {
+    const m = await lib.rescanIsbn(form.value.isbn.trim());
+    if (!m) return;
+    form.value.title = m.title ?? form.value.title;
+    form.value.subtitle = m.subtitle ?? '';
+    form.value.author = m.author ?? '';
+    form.value.publisher = m.publisher ?? '';
+    coverUrl.value = m.cover_url;
+    rescanned.value = true;
+}
+
 const codeChanged = computed(() => form.value.code.trim() !== props.book.code);
 
 async function save(): Promise<void> {
-    if (await lib.updateBook(props.book, form.value)) emit('done');
+    const fields: BookEdit = coverUrl.value ? { ...form.value, cover_url: coverUrl.value } : form.value;
+    if (await lib.updateBook(props.book, fields)) emit('done');
+}
+
+// ---- Delete (managers) ----
+const copyLocked = (c: { loan: unknown }) => !!c.loan || props.book.copies.length <= 1;
+
+async function removeCopy(id: number, code: string): Promise<void> {
+    if (!window.confirm(`确定删除 ${code} 吗？这一册的借阅记录也会一起删除，不能恢复。`)) return;
+    await lib.deleteCopy(id);
+}
+
+async function removeBook(): Promise<void> {
+    const n = props.book.copies.length;
+    if (!window.confirm(`确定删除《${props.book.title}》吗？\n\n共 ${n} 册和它们的借阅记录都会被删除，不能恢复。`)) return;
+    if (await lib.deleteBook(props.book)) emit('done');
 }
 
 const field = 'w-full h-11 mt-1 px-3 rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm focus:border-primary-500 focus:ring-primary-500';
@@ -63,6 +94,13 @@ const field = 'w-full h-11 mt-1 px-3 rounded-xl border-gray-300 dark:border-gray
         <label class="block text-xs text-gray-500">ISBN
             <input v-model="form.isbn" type="text" inputmode="numeric" autocomplete="off" placeholder="10 或 13 位，可留空" :class="field" />
         </label>
+        <button type="button" @click="rescan" :disabled="isLookingUpIsbn || !form.isbn.trim()"
+            class="w-full h-11 rounded-xl text-sm font-semibold text-primary-800 dark:text-primary-300 ring-1 ring-primary-600/40 disabled:opacity-50 active:scale-95 transition">
+            {{ isLookingUpIsbn ? '查询中...' : '按 ISBN 重新扫描图书信息' }}
+        </button>
+        <p v-if="rescanned" class="text-xs text-green-700 dark:text-green-400">
+            已用在线资料更新上面的书名、作者等（编号和分类不变）。检查后点“保存”才会生效。
+        </p>
 
         <div class="flex gap-2 pt-2">
             <button type="button" @click="emit('done')"
@@ -71,6 +109,23 @@ const field = 'w-full h-11 mt-1 px-3 rounded-xl border-gray-300 dark:border-gray
                 class="flex-1 h-12 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary-500 to-primary-700 shadow-md shadow-primary-700/25 disabled:opacity-50 active:scale-95 transition">
                 {{ isBusy ? '保存中...' : '保存' }}
             </button>
+        </div>
+
+        <!-- Danger zone -->
+        <div class="mt-4 pt-4 space-y-2 border-t border-red-200 dark:border-red-900/60">
+            <h4 class="text-xs font-semibold text-red-700 dark:text-red-400">删除</h4>
+            <ul class="space-y-2">
+                <li v-for="c in book.copies" :key="c.id" class="flex items-center gap-3">
+                    <span class="flex-1 min-w-0 font-mono text-sm truncate">{{ c.code }}</span>
+                    <span v-if="c.loan" class="text-xs text-gray-500">借出中</span>
+                    <span v-else-if="book.copies.length <= 1" class="text-xs text-gray-500">最后一册</span>
+                    <button type="button" :disabled="isBusy || copyLocked(c)" @click="removeCopy(c.id, c.code)"
+                        class="h-9 px-3 rounded-lg text-sm font-semibold text-red-700 ring-1 ring-red-300 disabled:opacity-40 active:scale-95 transition">删除这一册</button>
+                </li>
+            </ul>
+            <button type="button" :disabled="isBusy" @click="removeBook"
+                class="w-full h-11 rounded-xl text-sm font-semibold text-white bg-red-600 disabled:opacity-50 active:scale-95 transition">删除整本书（{{ book.copies.length }} 册）</button>
+            <p class="text-xs text-gray-500">有借出未还的册不能删除。删除后借阅记录一起消失，不能恢复。</p>
         </div>
     </form>
 </template>

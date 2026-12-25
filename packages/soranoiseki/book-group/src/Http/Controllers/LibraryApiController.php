@@ -12,6 +12,7 @@ use Soranoiseki\BookGroup\Models\Library\Book;
 use Soranoiseki\BookGroup\Models\Library\Copy;
 use Soranoiseki\BookGroup\Models\Library\Loan;
 use Soranoiseki\BookGroup\Models\Library\Member;
+use Soranoiseki\BookGroup\Services\BookLookupException;
 use Soranoiseki\BookGroup\Services\BookMetadataService;
 use Soranoiseki\BookGroup\Services\LibraryService;
 use Soranoiseki\Core\Controllers\Controller;
@@ -97,7 +98,7 @@ class LibraryApiController extends Controller
         ]);
     }
 
-    /** GET /api/library/metadata?isbn=  (manager) Title, author ... of an ISBN, plus the existing book */
+    /** GET /api/library/metadata?isbn=&refresh=  (manager) Title, author ... of an ISBN, plus the existing book. refresh=1 bypasses the cache. */
     public function metadata(Request $request): JsonResponse
     {
         if ($denied = $this->denyUnlessManager($request)) {
@@ -111,13 +112,19 @@ class LibraryApiController extends Controller
 
         $existing = Book::with('copies.activeLoan.member')->where('isbn', $isbn)->first();
 
-        // A book we already have needs no web lookup.
+        // A book we already have needs no web lookup, unless the manager asks to re-scan it (refresh=1).
+        $refresh = $request->boolean('refresh');
         $info = null;
-        if (!$existing) {
+        $lookupError = null;
+        if (!$existing || $refresh) {
             try {
-                $info = $this->metadata->find($isbn);
+                $info = $this->metadata->find($isbn, $refresh);
+            } catch (BookLookupException $e) {
+                report($e);
+                $lookupError = $e->getMessage();
             } catch (\Throwable $e) {
                 report($e);
+                $lookupError = '在线查询出错（API 错误），请稍后重试或手动填写。';
             }
         }
 
@@ -125,6 +132,7 @@ class LibraryApiController extends Controller
             'success' => true,
             'isbn' => $isbn,
             'metadata' => $info,
+            'lookup_error' => $lookupError,
             'existing' => $existing ? $this->bookPayload($existing) : null,
         ]);
     }
@@ -179,6 +187,7 @@ class LibraryApiController extends Controller
             'author' => ['nullable', 'string', 'max:255'],
             'publisher' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
+            'cover_url' => ['nullable', 'string', 'max:500'],
         ], ['title.required' => '请填写书名。', 'code.required' => '请填写编号。']);
 
         $code = trim($data['code']);
@@ -214,7 +223,7 @@ class LibraryApiController extends Controller
                 'author' => $blank($data['author'] ?? null),
                 'publisher' => $blank($data['publisher'] ?? null),
                 'category' => $blank($data['category'] ?? null),
-            ]);
+            ] + (array_key_exists('cover_url', $data) ? ['cover_url' => $blank($data['cover_url'])] : []));
 
             // Keep the labels of the copies in step with the code: CODE.1, CODE.2 ...
             foreach ($book->copies as $copy) {
@@ -241,6 +250,49 @@ class LibraryApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => '已添加第 ' . $copy->number . ' 册（' . $copy->code . '）。',
+            'book' => $this->bookPayload($book->load('copies.activeLoan.member')),
+        ]);
+    }
+
+    /** DELETE /api/library/books/{book}  (manager) Remove the whole book with all copies (and their loan history). */
+    public function deleteBook(Request $request, Book $book): JsonResponse
+    {
+        if ($denied = $this->denyUnlessManager($request)) {
+            return $denied;
+        }
+
+        $out = Loan::whereNull('returned_at')->whereIn('copy_id', $book->copies()->select('id'))->count();
+        if ($out > 0) {
+            return $this->fail('这本书还有 ' . $out . ' 册借出未还，请先归还后再删除。', 422);
+        }
+
+        $title = $book->title;
+        $book->delete(); // copies and loans are removed by the foreign keys (cascade)
+
+        return response()->json(['success' => true, 'message' => '已删除《' . $title . '》。']);
+    }
+
+    /** DELETE /api/library/copies/{copy}  (manager) Remove one copy. The last copy must be removed with the book. */
+    public function deleteCopy(Request $request, Copy $copy): JsonResponse
+    {
+        if ($denied = $this->denyUnlessManager($request)) {
+            return $denied;
+        }
+
+        $book = $copy->book;
+        if ($copy->activeLoan()->exists()) {
+            return $this->fail('这一册（' . $copy->code . '）还在借出，请先归还后再删除。', 422);
+        }
+        if ($book->copies()->count() <= 1) {
+            return $this->fail('这是最后一册。如果要删除这本书，请使用“删除整本书”。', 422);
+        }
+
+        $code = $copy->code;
+        $copy->delete(); // its loan history goes with it (cascade)
+
+        return response()->json([
+            'success' => true,
+            'message' => '已删除 ' . $code . '。',
             'book' => $this->bookPayload($book->load('copies.activeLoan.member')),
         ]);
     }
