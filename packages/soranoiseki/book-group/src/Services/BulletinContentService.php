@@ -50,8 +50,8 @@ class BulletinContentService
         [BeforeLunchInfo::class, '餐前准备'],
         [CookInfo::class, '主厨'],
         [AfterLunchInfo::class, '准备收拾分餐'],
-        [CleanupInfo::class, '管堂组（主日前）'],
-        [CleanupAfterInfo::class, '管堂组（主日后）'],
+        [CleanupInfo::class, '管堂组（预备）'],
+        [CleanupAfterInfo::class, '管堂组（收拾）'],
         [CleanupRestroomInfo::class, '管堂组（卫生间）'],
     ];
 
