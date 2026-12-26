@@ -22,12 +22,12 @@
     "src": "resources/images/loading.gif"
   },
   "resources/js/app.ts": {
-    "file": "assets/app-B1uIk2qS.js",
+    "file": "assets/app-Cy4TNIDC.js",
     "name": "app",
     "src": "resources/js/app.ts",
     "isEntry": true,
     "css": [
-      "assets/app-ncxvExd4.css"
+      "assets/app-CcpiATWA.css"
     ]
   }
 }

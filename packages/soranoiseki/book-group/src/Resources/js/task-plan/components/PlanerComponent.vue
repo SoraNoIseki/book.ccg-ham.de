@@ -189,8 +189,8 @@ const csvRows: { label: string; role: string }[] = [
     { label: '餐前准备', role: '餐前准备' },
     { label: '主厨', role: '主厨' },
     { label: '准备\u3000收拾\n分餐', role: '餐后洗碗' },
-    { label: '管堂组（主日前）', role: '管堂组' },
-    { label: '管堂组（主日后）', role: '管堂组收拾' },
+    { label: '管堂组（预备）', role: '管堂组' },
+    { label: '管堂组（收拾）', role: '管堂组收拾' },
     { label: '管堂组（卫生间）', role: '管堂组卫生间' },
 ];
 
