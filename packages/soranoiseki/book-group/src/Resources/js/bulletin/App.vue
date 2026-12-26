@@ -88,9 +88,8 @@ const sectionClass = 'rounded-2xl bg-white dark:bg-gray-800 shadow-sm ring-1 rin
                 <h2 class="mb-6 text-lg font-bold">手填内容</h2>
 
                 <ContentField field="year_scripture" label="年度主题和经文" :rows="3"
-                    tip="第一行是年度主题，第二行是经文。出处用 | 隔开，月报里会排在经文下一行靠右，如：……常常服事主。|罗马书 12:11" />
-                <ContentField field="month_scripture" label="本月金句" :rows="2"
-                    tip="出处用 | 隔开，月报里会排在经文下一行靠右，如：……就完全了基督的律法。|加拉太书 6:2" />
+                    tip="第一行是年度主题，第二行是经文（含出处）" />
+                <ContentField field="month_scripture" label="本月金句" :rows="2" />
                 <ContentField field="reports" label="报告事项" :rows="12" tip="每行一条，不用手动编号" :format="formatText" />
                 <ContentField field="pray_items" label="代祷事项" :rows="10" tip="每行一条，不用手动编号" :format="formatText" />
 
